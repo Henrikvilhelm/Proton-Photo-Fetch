@@ -1,122 +1,126 @@
 # Proton Photo Fetch
 
-A small, unofficial Python program that downloads photos from Proton Drive using the **official Proton Drive CLI**. The program never handles your Proton password: sign-in opens in your browser, and the official CLI stores the session in your operating system's credential store.
+A small, unofficial Python command-line tool for downloading photos from Proton Drive. It uses the **official Proton Drive CLI** for sign-in, decryption, and file transfers. This program never asks for or stores your Proton password.
 
 ## Features
 
-- Sign in and out through the browser.
-- List albums and the photos and videos in your Photo timeline.
-- Download the whole timeline, one album, one photo, or an album shared with you.
-- Preserve existing local files by giving new files a unique name.
+- Download your whole Photo timeline, an album, a single photo, or an album shared with you.
+- List your albums and timeline.
+- Keep existing local files by default.
 
-The whole Photo timeline can include videos, which are downloaded together with the photos.
+**Note:** The Photo timeline can contain videos as well as photos. Both are downloaded.
 
 ## Requirements
 
-- Python 3.9 or newer. No third-party Python packages are required.
-- [Proton Drive CLI 0.9.0 or newer](https://proton.me/download/drive/cli/).
+- Python 3.9 or newer.
+- [Proton Drive CLI 0.9.0 or newer](https://proton.me/download/drive/cli/index.html).
 - A Proton account and access to a browser.
-- On Linux, the official CLI requires a secret store, typically GNOME Keyring or KWallet through `libsecret`.
+- On Linux: an operating system secret store, typically GNOME Keyring or KWallet through `libsecret`.
 
-The program uses the commands documented for CLI version 0.9.0.
+No third-party Python packages are required. The Proton Drive CLI binary is not included in this repository.
 
-## 1. Install the official CLI
+## Install Proton Drive CLI
 
-Download the build for your operating system from [proton.me/download/drive/cli](https://proton.me/download/drive/cli/). On Linux x64, for example:
+Download the build for your operating system from the [official download page](https://proton.me/download/drive/cli/index.html). Verify its SHA-512 checksum against the value on that page before running it.
+
+Example for Linux x64 with CLI 0.9.0:
 
 ```bash
 mkdir -p ~/.local/bin
-curl -L https://proton.me/download/drive/cli/0.9.0/linux-x64/proton-drive \
-  -o ~/.local/bin/proton-drive
+curl --fail --location https://proton.me/download/drive/cli/0.9.0/linux-x64/proton-drive \
+  --output ~/.local/bin/proton-drive
 chmod +x ~/.local/bin/proton-drive
 ```
 
-Ensure that `~/.local/bin` is in your `PATH`, or pass `--cli ~/.local/bin/proton-drive` in the commands below. The download page provides SHA-512 checksums, which you should verify after downloading.
+## Quick start
 
-## 2. Sign in
+Run the commands from the repository root.
 
-From this directory:
-
-```bash
-python3 proton_photo_fetch.py login --cli ~/.local/bin/proton-drive
-```
-
-Open the printed URL in your browser if it does not open automatically, and leave the terminal running until sign-in is confirmed. If `proton-drive` is in your `PATH`, you can omit `--cli ...` from subsequent commands.
-
-## 3. Download photos
-
-Download the whole Photo timeline to `~/ProtonPhotos`:
+If `proton-drive` is not in your `PATH`, either add `--cli /path/to/proton-drive` to each command or set its location once for the current terminal. If you installed it in `~/.local/bin`, run:
 
 ```bash
-python3 proton_photo_fetch.py download --cli ~/.local/bin/proton-drive
+export PROTON_DRIVE_CLI="$HOME/.local/bin/proton-drive"
 ```
 
-Or choose a destination directory:
+### 1. Sign in
 
 ```bash
-python3 proton_photo_fetch.py download ~/Pictures/Proton --cli ~/.local/bin/proton-drive
+python3 proton_photo_fetch.py login
 ```
 
-The official CLI creates a subdirectory for the timeline or album.
+Open the printed URL in your browser if it does not open automatically. Leave the terminal running until sign-in is confirmed.
+
+### 2. Download your Photo timeline
+
+```bash
+python3 proton_photo_fetch.py download
+```
+
+Files are saved to `~/ProtonPhotos` by default. The official CLI creates a subdirectory for the timeline, and existing files are not overwritten by default.
+
+## Download examples
+
+### Choose a destination
+
+```bash
+python3 proton_photo_fetch.py download ~/Pictures/Proton
+```
 
 ### Download one album
 
-List your album names first:
-
 ```bash
-python3 proton_photo_fetch.py albums --cli ~/.local/bin/proton-drive
+python3 proton_photo_fetch.py albums
+python3 proton_photo_fetch.py download ~/Pictures/Holiday --album "Holiday 2026"
 ```
 
-Then download an album:
+### Download one photo
 
 ```bash
-python3 proton_photo_fetch.py download ~/Pictures/Holiday \
-  --album "Holiday 2026" --cli ~/.local/bin/proton-drive
+python3 proton_photo_fetch.py download ./one-photo --photo "IMG_0042.HEIC"
 ```
 
-### Download one photo or a shared album
+### Download an album shared with you
 
 ```bash
-python3 proton_photo_fetch.py download ./one-photo \
-  --photo "IMG_0042.HEIC" --cli ~/.local/bin/proton-drive
-
 python3 proton_photo_fetch.py download ./shared-photos \
-  --remote-path "/photos-shared-with-me/Holiday 2026" \
-  --cli ~/.local/bin/proton-drive
+  --remote-path "/photos-shared-with-me/Holiday 2026"
 ```
 
-Use `photos --details` to list names in the timeline. A UID can also be used instead of a name. If an album or file name contains `/`, the program automatically escapes it for the official CLI.
+To find photo names, run:
 
-## When files already exist
+```bash
+python3 proton_photo_fetch.py photos --details
+```
 
-`--conflict-strategy` controls filename conflicts:
+You can use a UID instead of a name. With `--album` and `--photo`, the program automatically escapes `/` in names. For `--remote-path`, follow the official CLI's [remote path syntax](https://developer.proton.me/drive-cli/reference/paths).
+
+## Filename conflicts
+
+The default `--conflict-strategy` is `rename`.
 
 | Value | Behavior |
 | --- | --- |
-| `rename` | Default. Adds a unique suffix without overwriting. |
-| `skip` | Skips the conflicting file. |
-| `remove` | **Deletes the local file** and downloads the remote version. |
+| `rename` | Add a unique suffix without overwriting the local file. |
+| `skip` | Skip the conflicting file. |
+| `remove` | **Delete the local file** and download the remote version. |
 
-Use `rename` if the timeline can contain multiple photos with the same filename. With `skip` or `remove`, only one of them may be kept.
+The timeline can contain multiple photos with the same filename. Use `rename` to keep all of them; `skip` and `remove` may keep only one.
 
-## Useful commands
+## Other useful commands
 
 ```bash
-# Show exactly what would run without changing anything:
+# Preview a download without signing in or transferring files:
 python3 proton_photo_fetch.py download --dry-run
 
-# Show the timeline with names and dates:
-python3 proton_photo_fetch.py photos --details
-
-# Machine-readable output:
+# List albums as JSON:
 python3 proton_photo_fetch.py albums --json
-python3 proton_photo_fetch.py download ~/ProtonPhotos --json
 
-# Sign out:
+# Download with a JSON summary:
+python3 proton_photo_fetch.py download --json
+
+# Sign out and remove the saved session:
 python3 proton_photo_fetch.py logout
 ```
-
-You can also set `PROTON_DRIVE_CLI=/path/to/proton-drive` instead of passing `--cli` every time.
 
 ## Tests
 
@@ -124,15 +128,19 @@ You can also set `PROTON_DRIVE_CLI=/path/to/proton-drive` instead of passing `--
 python3 -m unittest discover -s tests -v
 ```
 
-The tests use a fake Drive CLI and therefore require no sign-in. A real transfer requires your Proton account and is not part of the automated test suite.
+The tests use mocks and a fake Drive CLI, so no Proton account is required. They do not perform a real transfer.
 
 ## Troubleshooting
 
-- **CLI not found:** Use `--cli /full/path/to/proton-drive`, or add its directory to `PATH`.
-- **Sign-in failure:** Run `login` again. Use the same `PROTON_DRIVE_CREDENTIALS_STORE` for sign-in and download.
-- **Album or photo not found:** Check the name with `albums` or `photos --details`; use a UID if necessary.
-- **Partial download:** The official CLI returns exit code 1 if at least one item failed. Its error message and summary are shown directly in the terminal.
+- **CLI not found:** Check `PATH`, `--cli`, and `PROTON_DRIVE_CLI`.
+- **Sign-in fails:** Run `login` again. Use the same `PROTON_DRIVE_CREDENTIALS_STORE` for sign-in and download.
+- **Album or photo not found:** Check the name with `albums` or `photos --details`, or use a UID.
+- **Some items fail:** The official CLI exits with code 1 and prints a summary. Read the errors before retrying.
 
-Documentation: [Drive CLI reference](https://developer.proton.me/drive-cli/reference) and [photo download](https://developer.proton.me/drive-cli/reference/photo-download).
+## Documentation
+
+- [Proton Drive CLI reference](https://developer.proton.me/drive-cli/reference)
+- [Photo download command](https://developer.proton.me/drive-cli/reference/photo-download)
+- [Remote path syntax](https://developer.proton.me/drive-cli/reference/paths)
 
 This is a third-party program and is not officially supported by or affiliated with Proton.
