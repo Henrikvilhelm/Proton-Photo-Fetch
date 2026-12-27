@@ -122,14 +122,6 @@ python3 proton_photo_fetch.py download --json
 python3 proton_photo_fetch.py logout
 ```
 
-## Tests
-
-```bash
-python3 -m unittest discover -s tests -v
-```
-
-The tests use mocks and a fake Drive CLI, so no Proton account is required. They do not perform a real transfer.
-
 ## Troubleshooting
 
 - **CLI not found:** Check `PATH`, `--cli`, and `PROTON_DRIVE_CLI`.
