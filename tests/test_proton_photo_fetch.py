@@ -114,6 +114,10 @@ class RunnerTests(unittest.TestCase):
             status = app.run_cli(["albums"], cli="missing-cli")
         self.assertEqual(status, 127)
         self.assertIn("--cli /sti/til/proton-drive", errors.getvalue())
+        self.assertIn(
+            "https://proton.me/download/drive/cli/index.html",
+            errors.getvalue(),
+        )
 
     @mock.patch.object(app.subprocess, "run")
     def test_dryRunDoesNotStartCli(self, run):

@@ -14,7 +14,7 @@ from typing import Optional, Sequence
 
 APP_VERSION = "1.0.0"
 DEFAULT_CLI = "proton-drive"
-CLI_DOWNLOAD_URL = "https://proton.me/download/drive/cli/"
+CLI_DOWNLOAD_URL = "https://proton.me/download/drive/cli/index.html"
 
 
 def add_common_options(parser: argparse.ArgumentParser) -> None:
