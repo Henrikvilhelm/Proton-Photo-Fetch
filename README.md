@@ -36,7 +36,14 @@ chmod +x ~/.local/bin/proton-drive
 
 Run the commands from the repository root.
 
-If `proton-drive` is not in your `PATH`, either add `--cli /path/to/proton-drive` to each command or set its location once for the current terminal. If you installed it in `~/.local/bin`, run:
+If `proton-drive` is not in your `PATH`, either add `--cli /path/to/proton-drive` to each command or set its location once for the current terminal. The common options `--cli` and `--dry-run` work both before and after the subcommand:
+
+```bash
+python3 proton_photo_fetch.py --cli /path/to/proton-drive download --dry-run
+python3 proton_photo_fetch.py download --dry-run --cli /path/to/proton-drive
+```
+
+To set the CLI location for the current terminal instead, run this if you installed it in `~/.local/bin`:
 
 ```bash
 export PROTON_DRIVE_CLI="$HOME/.local/bin/proton-drive"
@@ -65,6 +72,8 @@ Files are saved to `~/ProtonPhotos` by default. The official CLI creates a subdi
 ```bash
 python3 proton_photo_fetch.py download ~/Pictures/Proton
 ```
+
+The destination cannot be empty or a filesystem root, such as `/` on Linux/macOS or `C:\` on Windows. This matches the official CLI's restriction.
 
 ### Download one album
 
@@ -128,6 +137,17 @@ python3 proton_photo_fetch.py logout
 - **Sign-in fails:** Run `login` again. Use the same `PROTON_DRIVE_CREDENTIALS_STORE` for sign-in and download.
 - **Album or photo not found:** Check the name with `albums` or `photos --details`, or use a UID.
 - **Some items fail:** The official CLI exits with code 1 and prints a summary. Read the errors before retrying.
+- **Destination rejected:** Choose a non-empty folder that is not a filesystem root.
+
+## Tests
+
+Run the test suite from the repository root:
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+The tests use only the Python standard library. They use a fake Proton Drive CLI, so no Proton account, sign-in, or network access is required. The end-to-end fake-CLI test runs on POSIX systems; the other tests are cross-platform.
 
 ## Documentation
 
