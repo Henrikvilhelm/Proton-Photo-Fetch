@@ -12,95 +12,100 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 DEFAULT_CLI = "proton-drive"
 CLI_DOWNLOAD_URL = "https://proton.me/download/drive/cli/index.html"
 
 
-def add_common_options(parser: argparse.ArgumentParser) -> None:
+def add_common_options(
+    parser: argparse.ArgumentParser, *, suppress_defaults: bool = False
+) -> None:
     parser.add_argument(
         "--cli",
-        metavar="STI",
+        metavar="PATH",
+        default=argparse.SUPPRESS if suppress_defaults else None,
         help=(
-            "sti til Proton Drive CLI (ellers bruges PROTON_DRIVE_CLI "
-            f"eller '{DEFAULT_CLI}' fra PATH)"
+            "path to Proton Drive CLI (otherwise PROTON_DRIVE_CLI or "
+            f"'{DEFAULT_CLI}' from PATH is used)"
         ),
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="vis kommandoen uden at logge ind eller downloade noget",
+        default=argparse.SUPPRESS if suppress_defaults else False,
+        help="print the command without running it",
     )
 
 
 def create_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
-            "Hent photos fra Proton Drive via Protons officielle Drive CLI. "
-            "Programmet beder aldrig om din Proton-adgangskode."
+            "Download photos and videos from Proton Drive via Proton's "
+            "official Drive CLI. The program never asks for your Proton password."
         )
     )
+    add_common_options(parser)
     parser.add_argument(
         "--version", action="version", version=f"%(prog)s {APP_VERSION}"
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     common = argparse.ArgumentParser(add_help=False)
-    add_common_options(common)
+    add_common_options(common, suppress_defaults=True)
 
     subparsers.add_parser(
         "login",
         parents=[common],
-        help="log ind i browseren og gem sessionen i OS'ets nøglering",
+        help="log in via your browser and store the session in your OS keyring",
     )
     subparsers.add_parser(
         "logout",
         parents=[common],
-        help="log ud og fjern den gemte session",
+        help="log out and remove the stored session",
     )
 
     albums = subparsers.add_parser(
-        "albums", parents=[common], help="vis dine photo-albums"
+        "albums", parents=[common], help="list your photo albums"
     )
     albums.add_argument(
-        "--json", dest="json_output", action="store_true", help="vis JSON"
+        "--json", dest="json_output", action="store_true", help="output JSON"
     )
 
     photos = subparsers.add_parser(
-        "photos", parents=[common], help="vis photos og videoer i tidslinjen"
+        "photos", parents=[common], help="list photos and videos in your timeline"
     )
     photos.add_argument(
         "--details",
         action="store_true",
-        help="hent også navne, datoer og filstørrelser (langsommere)",
+        help="also load names, dates, and file sizes (slower)",
     )
     photos.add_argument(
-        "--json", dest="json_output", action="store_true", help="vis JSON"
+        "--json", dest="json_output", action="store_true", help="output JSON"
     )
 
     download = subparsers.add_parser(
         "download",
         parents=[common],
-        help="download hele tidslinjen, et album eller én photo",
+        help="download the whole timeline, an album, or a single item",
     )
     download.add_argument(
         "output",
         nargs="?",
         default="~/ProtonPhotos",
-        metavar="MAPPE",
-        help="lokal destinationsmappe (standard: ~/ProtonPhotos)",
+        metavar="FOLDER",
+        help="local destination folder (default: ~/ProtonPhotos)",
     )
     source = download.add_mutually_exclusive_group()
-    source.add_argument("--album", metavar="NAVN", help="download ét album")
+    source.add_argument("--album", metavar="NAME", help="download one album")
     source.add_argument(
-        "--photo", metavar="NAVN_ELLER_UID", help="download én photo"
+        "--photo", metavar="NAME_OR_UID", help="download one photo or video"
     )
     source.add_argument(
         "--remote-path",
-        metavar="STI",
+        metavar="PATH",
         help=(
-            "brugerdefineret remote-sti, f.eks. "
-            "'/photos-shared-with-me/Ferie'"
+            "custom Proton Drive path, for example "
+            "'/photos-shared-with-me/Holiday'"
         ),
     )
     download.add_argument(
@@ -108,24 +113,24 @@ def create_parser() -> argparse.ArgumentParser:
         choices=("rename", "skip", "remove"),
         default="rename",
         help=(
-            "håndtering af lokale filer med samme navn: "
-            "rename (standard), skip eller remove (sletter den lokale fil)"
+            "handling for local files with the same name: "
+            "rename (default), skip, or remove (deletes the local file)"
         ),
     )
     download.add_argument(
         "--json",
         dest="json_output",
         action="store_true",
-        help="vis kun overførselsresuméet som JSON",
+        help="output only the transfer summary as JSON",
     )
     return parser
 
 
 def _name_segment(value: str, label: str) -> str:
     if not value or not value.strip():
-        raise ValueError(f"{label} må ikke være tom.")
+        raise ValueError(f"{label} must not be empty.")
     if any(character in value for character in ("\0", "\n", "\r")):
-        raise ValueError(f"{label} må ikke indeholde NUL eller linjeskift.")
+        raise ValueError(f"{label} must not contain NUL or newlines.")
     # The official CLI uses backslash to escape a slash inside a node name.
     return value.replace("/", "\\/")
 
@@ -140,14 +145,14 @@ def remote_path_for(args: argparse.Namespace) -> str:
             or "\r" in value
         ):
             raise ValueError(
-                "--remote-path skal være en absolut Proton Drive-sti, "
-                "der begynder med '/'."
+                "--remote-path must be an absolute Proton Drive path "
+                "starting with '/'."
             )
         return value
     if args.album is not None:
-        return f"/albums/{_name_segment(args.album, 'Albummet')}"
+        return f"/albums/{_name_segment(args.album, 'Album name')}"
     if args.photo is not None:
-        return f"/photos/{_name_segment(args.photo, 'Photo-navnet')}"
+        return f"/photos/{_name_segment(args.photo, 'Photo name')}"
     return "/photos"
 
 
@@ -167,7 +172,11 @@ def command_for(args: argparse.Namespace) -> list[str]:
             command.append("--json")
         return command
     if args.command == "download":
+        if not args.output:
+            raise ValueError("The destination folder must not be empty.")
         output = Path(args.output).expanduser().resolve()
+        if output.parent == output:
+            raise ValueError("The destination folder cannot be a filesystem root.")
         command = [
             "photo",
             "download",
@@ -178,7 +187,7 @@ def command_for(args: argparse.Namespace) -> list[str]:
             command.append("--json")
         command.extend([remote_path_for(args), str(output)])
         return command
-    raise ValueError(f"Ukendt kommando: {args.command}")
+    raise ValueError(f"Unknown command: {args.command}")
 
 
 def resolve_cli(cli: Optional[str]) -> str:
@@ -212,26 +221,26 @@ def run_cli(
         result = subprocess.run(command, check=False)
     except FileNotFoundError:
         print(
-            f"Fejl: Kan ikke finde Proton Drive CLI'en '{command[0]}'.\n"
-            f"Download den fra {CLI_DOWNLOAD_URL} og tilføj den til PATH,\n"
-            "eller angiv --cli /sti/til/proton-drive.",
+            f"Error: Cannot find Proton Drive CLI '{command[0]}'.\n"
+            f"Download it from {CLI_DOWNLOAD_URL} and add it to PATH,\n"
+            "or specify --cli /path/to/proton-drive.",
             file=sys.stderr,
         )
         return 127
     except PermissionError:
         print(
-            f"Fejl: '{command[0]}' må ikke køres. Kontrollér filens "
-            "kør-rettigheder (f.eks. chmod +x).",
+            f"Error: '{command[0]}' is not executable. Check the file "
+            "permissions (for example, chmod +x).",
             file=sys.stderr,
         )
         return 126
     except OSError as error:
-        print(f"Fejl: Kunne ikke starte Proton Drive CLI'en: {error}", file=sys.stderr)
+        print(f"Error: Could not start Proton Drive CLI: {error}", file=sys.stderr)
         return 1
 
     if result.returncode != 0:
         print(
-            f"\nKommandoen fejlede med exitkode {result.returncode}.",
+            f"\nCommand failed with exit code {result.returncode}.",
             file=sys.stderr,
         )
         return result.returncode if result.returncode > 0 else 1
@@ -248,7 +257,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     try:
         return run_cli(arguments, cli=args.cli, dry_run=args.dry_run)
     except KeyboardInterrupt:
-        print("\nAfbrudt.", file=sys.stderr)
+        print("\nInterrupted.", file=sys.stderr)
         return 130
 
 
